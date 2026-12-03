@@ -11,6 +11,7 @@ struct GitHubRepoEntry {
     std::string name;
     std::string author;
     std::string description;
+    std::string actionUrl;
     std::string releaseUrl;
 };
 
@@ -25,13 +26,13 @@ protected:
     static constexpr int ITEMS_PER_PAGE = 4;
 
     bool init() {
-        if (!Popup::init(390.f, 270.f)) return false;
+        if (!Popup::init(420.f, 270.f)) return false;
 
         this->setTitle("Geode Mods not on Geode");
 
         // Search Bar
-        m_searchInput = TextInput::create(230.f, "Search GitHub mods...");
-        m_searchInput->setPosition({145.f, m_size.height - 50.f});
+        m_searchInput = TextInput::create(250.f, "Search GitHub mods...");
+        m_searchInput->setPosition({155.f, m_size.height - 50.f});
         m_mainLayer->addChild(m_searchInput);
 
         // Search Button
@@ -46,7 +47,7 @@ protected:
             this,
             menu_selector(GitHubDirectoryPopup::onSearchClicked)
         );
-        searchBtn->setPosition({315.f, m_size.height - 50.f});
+        searchBtn->setPosition({340.f, m_size.height - 50.f});
         searchMenu->addChild(searchBtn);
 
         // Status text
@@ -99,7 +100,6 @@ protected:
             m_statusLabel->setString("Searching GitHub...");
         }
 
-        // Hides official geode-sdk repos and forks, and catches both tagged and untagged Geode mods
         std::string filter = "+-org:geode-sdk+fork:false";
         std::string qParam = "topic:geode-mod" + filter;
         if (!query.empty()) {
@@ -143,6 +143,7 @@ protected:
                         name,
                         author,
                         desc,
+                        htmlUrl + "/actions",
                         htmlUrl + "/releases"
                     });
                 }
@@ -179,35 +180,49 @@ protected:
                 fmt::format("{} (by {})", mod.name, mod.author).c_str(),
                 "goldFont.fnt"
             );
-            titleLabel->setScale(0.43f);
+            titleLabel->setScale(0.40f);
             titleLabel->setAnchorPoint({0.f, 0.5f});
-            titleLabel->setPosition({22.f, rowY + 7.f});
+            titleLabel->setPosition({18.f, rowY + 7.f});
             m_listContainer->addChild(titleLabel);
 
             std::string shortDesc = mod.description;
-            if (shortDesc.size() > 55) {
-                shortDesc = shortDesc.substr(0, 52) + "...";
+            if (shortDesc.size() > 42) {
+                shortDesc = shortDesc.substr(0, 39) + "...";
             }
 
             auto descLabel = CCLabelBMFont::create(shortDesc.c_str(), "chatFont.fnt");
-            descLabel->setScale(0.50f);
+            descLabel->setScale(0.48f);
             descLabel->setAnchorPoint({0.f, 0.5f});
-            descLabel->setPosition({22.f, rowY - 8.f});
+            descLabel->setPosition({18.f, rowY - 8.f});
             m_listContainer->addChild(descLabel);
 
-            auto btnSpr = ButtonSprite::create("Releases", "goldFont.fnt", "GJ_button_01.png", 0.7f);
-            btnSpr->setScale(0.55f);
-            auto btn = CCMenuItemSpriteExtra::create(
-                btnSpr,
-                this,
-                menu_selector(GitHubDirectoryPopup::onOpenGitHub)
-            );
-            btn->setTag(idx);
-
             auto rowMenu = CCMenu::create();
-            rowMenu->setPosition({m_size.width - 54.f, rowY});
-            rowMenu->addChild(btn);
+            rowMenu->setPosition({0.f, 0.f});
             m_listContainer->addChild(rowMenu);
+
+            // Button 1: In Release
+            auto relSpr = ButtonSprite::create("In Release", "goldFont.fnt", "GJ_button_01.png", 0.7f);
+            relSpr->setScale(0.45f);
+            auto relBtn = CCMenuItemSpriteExtra::create(
+                relSpr,
+                this,
+                menu_selector(GitHubDirectoryPopup::onOpenReleases)
+            );
+            relBtn->setTag(idx);
+            relBtn->setPosition({m_size.width - 96.f, rowY});
+            rowMenu->addChild(relBtn);
+
+            // Button 2: In Action
+            auto actSpr = ButtonSprite::create("In Action", "goldFont.fnt", "GJ_button_02.png", 0.7f);
+            actSpr->setScale(0.45f);
+            auto actBtn = CCMenuItemSpriteExtra::create(
+                actSpr,
+                this,
+                menu_selector(GitHubDirectoryPopup::onOpenActions)
+            );
+            actBtn->setTag(idx);
+            actBtn->setPosition({m_size.width - 38.f, rowY});
+            rowMenu->addChild(actBtn);
         }
 
         if (m_statusLabel && !m_results.empty()) {
@@ -237,10 +252,17 @@ protected:
         }
     }
 
-    void onOpenGitHub(CCObject* sender) {
+    void onOpenReleases(CCObject* sender) {
         int idx = sender->getTag();
         if (idx >= 0 && idx < static_cast<int>(m_results.size())) {
             web::openLinkInBrowser(m_results[idx].releaseUrl);
+        }
+    }
+
+    void onOpenActions(CCObject* sender) {
+        int idx = sender->getTag();
+        if (idx >= 0 && idx < static_cast<int>(m_results.size())) {
+            web::openLinkInBrowser(m_results[idx].actionUrl);
         }
     }
 
@@ -265,21 +287,3 @@ class $modify(MyMenuLayer, MenuLayer) {
         auto btnSpr = ButtonSprite::create("GitHub", "goldFont.fnt", "GJ_button_01.png", 0.7f);
         btnSpr->setScale(0.65f);
 
-        auto myButton = CCMenuItemSpriteExtra::create(
-            btnSpr,
-            this,
-            menu_selector(MyMenuLayer::onOpenDirectory)
-        );
-
-        auto menu = CCMenu::create();
-        menu->setPosition({winSize.width - 42.f, winSize.height / 2.f + 55.f});
-        menu->addChild(myButton);
-        this->addChild(menu, 999);
-
-        return true;
-    }
-
-    void onOpenDirectory(CCObject*) {
-        GitHubDirectoryPopup::create()->show();
-    }
-};
