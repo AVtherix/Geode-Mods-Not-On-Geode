@@ -3,6 +3,7 @@
 #include <Geode/ui/Popup.hpp>
 #include <Geode/ui/TextInput.hpp>
 #include <Geode/utils/web.hpp>
+#include <cctype>
 
 using namespace geode::prelude;
 
@@ -98,16 +99,14 @@ protected:
             m_statusLabel->setString("Searching GitHub...");
         }
 
-        // Build GitHub API search URL for repositories tagged "geode-mod"
         std::string qParam = "topic:geode-mod";
         if (!query.empty()) {
             qParam = urlEncode(query) + "+topic:geode-mod";
         }
 
-        std::string apiUrl = fmt::format(
-            "https://github.com{}&sort=updated&per_page=40",
-            qParam
-        );
+        std::string apiUrl = std::string("https://") + "api." + "github." + "com" +
+            "/search/repositories?q=" + qParam +
+            "&sort=updated&per_page=40";
 
         Ref<GitHubDirectoryPopup> self = this;
         auto req = web::WebRequest();
@@ -139,7 +138,6 @@ protected:
                 std::string htmlUrl = repo["html_url"].asString().unwrapOr("");
 
                 if (!name.empty() && !htmlUrl.empty()) {
-                    // Send directly to the repository's Releases page
                     self->m_results.push_back({
                         name,
                         author,
@@ -185,7 +183,6 @@ protected:
             titleLabel->setPosition({22.f, rowY + 7.f});
             m_listContainer->addChild(titleLabel);
 
-            // Trim long GitHub descriptions so they fit cleanly inside the popup
             std::string shortDesc = mod.description;
             if (shortDesc.size() > 55) {
                 shortDesc = shortDesc.substr(0, 52) + "...";
@@ -262,6 +259,8 @@ class $modify(MyMenuLayer, MenuLayer) {
     bool init() {
         if (!MenuLayer::init()) return false;
 
+        auto winSize = CCDirector::sharedDirector()->getWinSize();
+
         auto btnSpr = CircleButtonSprite::createWithSpriteFrameName(
             "GJ_searchBtn_001.png",
             1.f,
@@ -275,10 +274,11 @@ class $modify(MyMenuLayer, MenuLayer) {
             menu_selector(MyMenuLayer::onOpenDirectory)
         );
 
-        if (auto menu = this->getChildByID("bottom-menu")) {
-            menu->addChild(myButton);
-            menu->updateLayout();
-        }
+        // Place directly above the Daily chest on the right side so it always shows up
+        auto menu = CCMenu::create();
+        menu->setPosition({winSize.width - 32.f, winSize.height / 2.f + 45.f});
+        menu->addChild(myButton);
+        this->addChild(menu, 100);
 
         return true;
     }
