@@ -19,6 +19,7 @@ protected:
     TextInput* m_searchInput = nullptr;
     CCLayer* m_listContainer = nullptr;
     CCLabelBMFont* m_statusLabel = nullptr;
+    async::TaskHolder<web::WebResponse> m_listener;
     std::vector<GitHubRepoEntry> m_results;
     int m_page = 0;
     static constexpr int ITEMS_PER_PAGE = 4;
@@ -71,7 +72,6 @@ protected:
         m_listContainer = CCLayer::create();
         m_mainLayer->addChild(m_listContainer);
 
-        // Automatically load latest Geode mods on GitHub when opened
         this->searchGitHub("");
         return true;
     }
@@ -108,22 +108,21 @@ protected:
             "/search/repositories?q=" + qParam +
             "&sort=updated&per_page=40";
 
-        Ref<GitHubDirectoryPopup> self = this;
         auto req = web::WebRequest();
         req.userAgent("Geode-Mods-Not-On-Geode-AVtherix");
 
-        req.get(apiUrl).listen([self](web::WebResponse* res) {
-            if (!res->ok()) {
-                if (self->m_statusLabel) {
-                    self->m_statusLabel->setString("Offline or GitHub rate-limited. Try again soon.");
+        m_listener.spawn(req.get(apiUrl), [this](web::WebResponse res) {
+            if (!res.ok()) {
+                if (m_statusLabel) {
+                    m_statusLabel->setString("Offline or GitHub rate-limited. Try again soon.");
                 }
                 return;
             }
 
-            auto jsonRes = res->json();
+            auto jsonRes = res.json();
             if (!jsonRes) {
-                if (self->m_statusLabel) {
-                    self->m_statusLabel->setString("Failed to read GitHub response.");
+                if (m_statusLabel) {
+                    m_statusLabel->setString("Failed to read GitHub response.");
                 }
                 return;
             }
@@ -138,7 +137,7 @@ protected:
                 std::string htmlUrl = repo["html_url"].asString().unwrapOr("");
 
                 if (!name.empty() && !htmlUrl.empty()) {
-                    self->m_results.push_back({
+                    m_results.push_back({
                         name,
                         author,
                         desc,
@@ -147,17 +146,17 @@ protected:
                 }
             }
 
-            if (self->m_statusLabel) {
-                if (self->m_results.empty()) {
-                    self->m_statusLabel->setString("No matching GitHub mods found.");
+            if (m_statusLabel) {
+                if (m_results.empty()) {
+                    m_statusLabel->setString("No matching GitHub mods found.");
                 } else {
-                    self->m_statusLabel->setString(
-                        fmt::format("Found {} mods on GitHub (Page 1)", self->m_results.size()).c_str()
+                    m_statusLabel->setString(
+                        fmt::format("Found {} mods on GitHub (Page 1)", m_results.size()).c_str()
                     );
                 }
             }
 
-            self->renderPage();
+            this->renderPage();
         });
     }
 
@@ -259,25 +258,19 @@ class $modify(MyMenuLayer, MenuLayer) {
     bool init() {
         if (!MenuLayer::init()) return false;
 
-        log::info("Geode Mods not on Geode: MenuLayer::init loaded!");
+        auto winSize = CCDirector::get()->getWinSize();
 
-        auto winSize = CCDirector::sharedDirector()->getWinSize();
-
-        auto spr = CCSprite::createWithSpriteFrameName("GJ_plusBtn_001.png");
-        if (!spr) {
-            spr = CCSprite::createWithSpriteFrameName("GJ_playBtn2_001.png");
-        }
-        spr->setScale(0.75f);
+        auto btnSpr = ButtonSprite::create("GitHub", "goldFont.fnt", "GJ_button_01.png", 0.7f);
+        btnSpr->setScale(0.65f);
 
         auto myButton = CCMenuItemSpriteExtra::create(
-            spr,
+            btnSpr,
             this,
             menu_selector(MyMenuLayer::onOpenDirectory)
         );
 
         auto menu = CCMenu::create();
-        menu->setID("github-mod-directory-menu"_spr);
-        menu->setPosition({winSize.width - 35.f, winSize.height / 2.f + 55.f});
+        menu->setPosition({winSize.width - 42.f, winSize.height / 2.f + 55.f});
         menu->addChild(myButton);
         this->addChild(menu, 999);
 
