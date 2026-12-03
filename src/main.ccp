@@ -259,26 +259,27 @@ class $modify(MyMenuLayer, MenuLayer) {
     bool init() {
         if (!MenuLayer::init()) return false;
 
+        log::info("Geode Mods not on Geode: MenuLayer::init loaded!");
+
         auto winSize = CCDirector::sharedDirector()->getWinSize();
 
-        auto btnSpr = CircleButtonSprite::createWithSpriteFrameName(
-            "GJ_searchBtn_001.png",
-            1.f,
-            CircleBaseColor::Green,
-            CircleBaseSize::MediumAlt
-        );
+        auto spr = CCSprite::createWithSpriteFrameName("GJ_plusBtn_001.png");
+        if (!spr) {
+            spr = CCSprite::createWithSpriteFrameName("GJ_playBtn2_001.png");
+        }
+        spr->setScale(0.75f);
 
         auto myButton = CCMenuItemSpriteExtra::create(
-            btnSpr,
+            spr,
             this,
             menu_selector(MyMenuLayer::onOpenDirectory)
         );
 
-        // Place directly above the Daily chest on the right side so it always shows up
         auto menu = CCMenu::create();
-        menu->setPosition({winSize.width - 32.f, winSize.height / 2.f + 45.f});
+        menu->setID("github-mod-directory-menu"_spr);
+        menu->setPosition({winSize.width - 35.f, winSize.height / 2.f + 55.f});
         menu->addChild(myButton);
-        this->addChild(menu, 100);
+        this->addChild(menu, 999);
 
         return true;
     }
