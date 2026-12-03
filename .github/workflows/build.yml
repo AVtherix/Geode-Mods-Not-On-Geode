@@ -30,3 +30,9 @@ jobs:
         with:
           sdk: v6.1.0
           target: ${{ matrix.target }}
+
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: build/*.geode
