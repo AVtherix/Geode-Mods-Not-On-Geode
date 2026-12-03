@@ -1,0 +1,16 @@
+{
+	"geode": "6.1.0",
+	"gd": {
+		"win": "2.2091",
+		"android": "2.2091",
+		"mac": "2.2091",
+		"ios": "2.2091"
+	},
+	"id": "YOUR_USERNAME.github-mod-directory",
+	"name": "GitHub Mod Directory",
+	"version": "v1.0.0",
+	"developer": "YOUR_USERNAME",
+	"description": "Search and browse unindexed and community Geode mods hosted on GitHub.",
+	"repository": "https://github.com",
+	"tags": ["utility", "interface", "online"]
+}
