@@ -123,12 +123,13 @@ protected:
 
     void renderPage() {
         m_listContainer->removeAllChildrenWithCleanup(true);
+        int totalResults = (int)m_results.size();
         int startIdx = m_page * ITEMS_PER_PAGE;
         float startY = m_size.height - 88.f;
 
         for (int i = 0; i < ITEMS_PER_PAGE; ++i) {
             int idx = startIdx + i;
-            if (idx >= static_cast<int>(m_results.size())) break;
+            if (idx >= totalResults) break;
 
             auto const& mod = m_results[idx];
             float rowY = startY - (i * 40.f);
@@ -175,15 +176,14 @@ protected:
         if (m_statusLabel) {
             if (m_results.empty()) m_statusLabel->setString("No matching GitHub mods found.");
             else {
-                int totalPages = (static_cast<int>(m_results.size()) + ITEMS_PER_PAGE - 1) / ITEMS_PER_PAGE;
-                m_statusLabel->setString(fmt::format("Showing {} mods (Page {}/{})", m_results.size(), m_page + 1, totalPages).c_str());
+                int totalPages = (totalResults + ITEMS_PER_PAGE - 1) / ITEMS_PER_PAGE;
+                m_statusLabel->setString(fmt::format("Showing {} mods (Page {}/{})", totalResults, m_page + 1, totalPages).c_str());
             }
         }
-    }
-
+}
     void onOpenInfo(CCObject* sender) {
         int idx = sender->getTag();
-        if (idx < 0 || idx >= static_cast<int>(m_results.size())) return;
+        if (idx < 0 || idx >= (int)m_results.size()) return;
         auto mod = m_results[idx];
 
         if (m_statusLabel) m_statusLabel->setString("Checking mod.json platforms...");
@@ -218,3 +218,58 @@ protected:
                             }
                         }
                     }
+                }
+            }
+
+            std::string body = fmt::format(
+                "Author: {}\nGeode SDK: {}\nPlatforms: {}\n\n{}",
+                mod.author, geodeVer, platforms, mod.description
+            );
+            FLAlertLayer::create(mod.name.c_str(), body, "OK")->show();
+        });
+    }
+
+    void onSearchClicked(CCObject*) {
+        this->searchGitHub(m_searchInput ? m_searchInput->getString() : "");
+    }
+    void onPrevPage(CCObject*) {
+        if (m_page > 0) { m_page--; this->renderPage(); }
+    }
+    void onNextPage(CCObject*) {
+        if ((m_page + 1) * ITEMS_PER_PAGE < (int)m_results.size()) { m_page++; this->renderPage(); }
+    }
+    void onOpenReleases(CCObject* sender) {
+        int idx = sender->getTag();
+        if (idx >= 0 && idx < (int)m_results.size()) web::openLinkInBrowser(m_results[idx].releaseUrl);
+    }
+    void onOpenActions(CCObject* sender) {
+        int idx = sender->getTag();
+        if (idx >= 0 && idx < (int)m_results.size()) web::openLinkInBrowser(m_results[idx].actionUrl);
+    }
+
+public:
+    static GitHubDirectoryPopup* create() {
+        auto ret = new GitHubDirectoryPopup();
+        if (ret && ret->init()) { ret->autorelease(); return ret; }
+        CC_SAFE_DELETE(ret);
+        return nullptr;
+    }
+};
+
+class $modify(MyMenuLayer, MenuLayer) {
+    bool init() {
+        if (!MenuLayer::init()) return false;
+        auto winSize = CCDirector::get()->getWinSize();
+        auto btnSpr = ButtonSprite::create("GitHub", "goldFont.fnt", "GJ_button_01.png", 0.7f);
+        btnSpr->setScale(0.65f);
+        auto myButton = CCMenuItemSpriteExtra::create(btnSpr, this, menu_selector(MyMenuLayer::onOpenDirectory));
+        auto menu = CCMenu::create();
+        menu->setPosition({winSize.width - 42.f, winSize.height / 2.f + 55.f});
+        menu->addChild(myButton);
+        this->addChild(menu, 999);
+        return true;
+    }
+    void onOpenDirectory(CCObject*) {
+        GitHubDirectoryPopup::create()->show();
+    }
+};
