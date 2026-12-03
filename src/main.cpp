@@ -99,9 +99,11 @@ protected:
             m_statusLabel->setString("Searching GitHub...");
         }
 
-        std::string qParam = "topic:geode-mod";
+        // Hides official geode-sdk repos and forks, and catches both tagged and untagged Geode mods
+        std::string filter = "+-org:geode-sdk+fork:false";
+        std::string qParam = "topic:geode-mod" + filter;
         if (!query.empty()) {
-            qParam = urlEncode(query) + "+topic:geode-mod";
+            qParam = urlEncode(query) + "+geode" + filter;
         }
 
         std::string apiUrl = std::string("https://") + "api." + "github." + "com" +
