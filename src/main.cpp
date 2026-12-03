@@ -200,7 +200,6 @@ protected:
             rowMenu->setPosition({0.f, 0.f});
             m_listContainer->addChild(rowMenu);
 
-            // Button 1: In Release
             auto relSpr = ButtonSprite::create("In Release", "goldFont.fnt", "GJ_button_01.png", 0.7f);
             relSpr->setScale(0.45f);
             auto relBtn = CCMenuItemSpriteExtra::create(
@@ -212,7 +211,6 @@ protected:
             relBtn->setPosition({m_size.width - 96.f, rowY});
             rowMenu->addChild(relBtn);
 
-            // Button 2: In Action
             auto actSpr = ButtonSprite::create("In Action", "goldFont.fnt", "GJ_button_02.png", 0.7f);
             actSpr->setScale(0.45f);
             auto actBtn = CCMenuItemSpriteExtra::create(
@@ -287,3 +285,6 @@ class $modify(MyMenuLayer, MenuLayer) {
         auto btnSpr = ButtonSprite::create("GitHub", "goldFont.fnt", "GJ_button_01.png", 0.7f);
         btnSpr->setScale(0.65f);
 
+        auto myButton = CCMenuItemSpriteExtra::create(
+            btnSpr,
+            this,
