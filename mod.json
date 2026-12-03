@@ -6,11 +6,11 @@
 		"mac": "2.2091",
 		"ios": "2.2091"
 	},
-	"id": "YOUR_USERNAME.github-mod-directory",
-	"name": "GitHub Mod Directory",
+	"id": "avtherix.geode-mods-not-on-geode",
+	"name": "Geode Mods not on Geode",
 	"version": "v1.0.0",
-	"developer": "YOUR_USERNAME",
-	"description": "Search and browse unindexed and community Geode mods hosted on GitHub.",
+	"developer": "AVtherix",
+	"description": "Search and browse unindexed and vibe-coded Geode mods hosted on GitHub.",
 	"repository": "https://github.com",
 	"tags": ["utility", "interface", "online"]
 }
