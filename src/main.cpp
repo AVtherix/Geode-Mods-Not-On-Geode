@@ -85,8 +85,7 @@ protected:
 
         this->searchGitHub("");
         return true;
-    }
-
+}
     std::string urlEncode(std::string const& str) {
         std::string encoded;
         for (unsigned char c : str) {
@@ -149,7 +148,8 @@ protected:
                 this->verifyRepoDownloads(i, session);
             }
         });
-}
+    }
+
     void verifyRepoDownloads(size_t idx, int session) {
         std::string fullName = m_pending[idx].fullName;
         std::string branch = m_pending[idx].defaultBranch;
@@ -215,8 +215,7 @@ protected:
             this->finalizeRepoCheck(idx);
         });
         m_checkHolders.push_back(std::move(treeHolder));
-    }
-
+}
     void finalizeRepoCheck(size_t idx) {
         auto const& entry = m_pending[idx];
         if (!entry.checkedRelease || !entry.checkedAction || !entry.checkedFiles) return;
@@ -345,4 +344,35 @@ protected:
     void onOpenReleases(CCObject* sender) {
         int idx = sender->getTag();
         if (idx >= 0 && idx < (int)m_results.size() && m_results[idx].hasRelease) web::openLinkInBrowser(m_results[idx].releaseUrl);
+    }
+    void onOpenActions(CCObject* sender) {
+        int idx = sender->getTag();
+        if (idx >= 0 && idx < (int)m_results.size() && m_results[idx].hasAction) web::openLinkInBrowser(m_results[idx].actionUrl);
+    }
 
+public:
+    static GitHubDirectoryPopup* create() {
+        auto ret = new GitHubDirectoryPopup();
+        if (ret && ret->init()) { ret->autorelease(); return ret; }
+        CC_SAFE_DELETE(ret);
+        return nullptr;
+    }
+};
+
+class $modify(MyMenuLayer, MenuLayer) {
+    bool init() {
+        if (!MenuLayer::init()) return false;
+        auto winSize = CCDirector::get()->getWinSize();
+        auto btnSpr = ButtonSprite::create("GitHub", "goldFont.fnt", "GJ_button_01.png", 0.7f);
+        btnSpr->setScale(0.65f);
+        auto myButton = CCMenuItemSpriteExtra::create(btnSpr, this, menu_selector(MyMenuLayer::onOpenDirectory));
+        auto menu = CCMenu::create();
+        menu->setPosition({winSize.width - 42.f, winSize.height / 2.f + 55.f});
+        menu->addChild(myButton);
+        this->addChild(menu, 999);
+        return true;
+    }
+    void onOpenDirectory(CCObject*) {
+        GitHubDirectoryPopup::create()->show();
+    }
+};
