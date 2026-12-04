@@ -19,10 +19,8 @@ struct GitHubRepoEntry {
     std::string releaseUrl;
     bool hasRelease = false;
     bool hasAction = false;
-    bool hasRequiredFiles = false;
     bool checkedRelease = false;
     bool checkedAction = false;
-    bool checkedFiles = false;
 };
 
 static std::string toLowerStr(std::string s) {
@@ -62,7 +60,7 @@ protected:
         searchBtn->setPosition({350.f, m_size.height - 50.f});
         searchMenu->addChild(searchBtn);
 
-        m_statusLabel = CCLabelBMFont::create("Loading verified mods...", "chatFont.fnt");
+        m_statusLabel = CCLabelBMFont::create("Loading unindexed mods...", "chatFont.fnt");
         m_statusLabel->setScale(0.55f);
         m_statusLabel->setPosition({m_size.width / 2.f, 18.f});
         m_mainLayer->addChild(m_statusLabel);
@@ -105,12 +103,12 @@ protected:
         m_searchSession++;
         int session = m_searchSession;
 
-        if (m_statusLabel) m_statusLabel->setString("Searching & verifying mod files...");
+        if (m_statusLabel) m_statusLabel->setString("Searching unindexed GitHub mods...");
 
         std::string filter = "+-org:geode-sdk+fork:false+language:C++";
         std::string qParam = query.empty() ? ("geode" + filter) : (urlEncode(query) + "+geode" + filter);
         std::string apiUrl = std::string("https://") + "api." + "github." + "com" +
-            "/search/repositories?q=" + qParam + "&sort=updated&per_page=15";
+            "/search/repositories?q=" + qParam + "&sort=updated&per_page=40";
 
         auto req = web::WebRequest();
         req.userAgent("Geode-Mods-Not-On-Geode-AVtherix");
@@ -135,7 +133,7 @@ protected:
                 std::string htmlUrl = repo["html_url"].asString().unwrapOr("");
 
                 if (!name.empty() && !htmlUrl.empty()) {
-                    m_pending.push_back({name, author, fullName, desc, branch, htmlUrl + "/actions", htmlUrl + "/releases", false, false, false, false, false, false});
+                    m_pending.push_back({name, author, fullName, desc, branch, htmlUrl + "/actions", htmlUrl + "/releases", false, false, false, false});
                 }
             }
 
@@ -152,7 +150,6 @@ protected:
 
     void verifyRepoDownloads(size_t idx, int session) {
         std::string fullName = m_pending[idx].fullName;
-        std::string branch = m_pending[idx].defaultBranch;
         std::string baseApi = std::string("https://") + "api." + "github." + "com/repos/" + fullName;
 
         auto relHolder = std::make_unique<async::TaskHolder<web::WebResponse>>();
@@ -187,46 +184,16 @@ protected:
             this->finalizeRepoCheck(idx);
         });
         m_checkHolders.push_back(std::move(actHolder));
-
-        auto treeHolder = std::make_unique<async::TaskHolder<web::WebResponse>>();
-        auto treeReq = web::WebRequest();
-        treeReq.userAgent("Geode-Mods-Not-On-Geode-AVtherix");
-        treeHolder->spawn(treeReq.get(baseApi + "/git/trees/" + branch + "?recursive=1"), [this, idx, session](web::WebResponse res) {
-            if (session != m_searchSession || idx >= m_pending.size()) return;
-            if (res.ok()) {
-                if (auto json = res.json()) {
-                    if (auto treeArr = json.unwrap()["tree"].asArray()) {
-                        bool hasModJson = false;
-                        bool hasCpp = false;
-                        bool hasWorkflow = false;
-                        for (auto const& item : treeArr.unwrap()) {
-                            std::string path = toLowerStr(item["path"].asString().unwrapOr(""));
-                            if (path == "mod.json") hasModJson = true;
-                            if (path.ends_with(".cpp")) hasCpp = true;
-                            if (path.starts_with(".github/workflows/") && (path.ends_with(".yml") || path.ends_with(".yaml"))) {
-                                hasWorkflow = true;
-                            }
-                        }
-                        m_pending[idx].hasRequiredFiles = (hasModJson && hasCpp && hasWorkflow);
-                    }
-                }
-            }
-            m_pending[idx].checkedFiles = true;
-            this->finalizeRepoCheck(idx);
-        });
-        m_checkHolders.push_back(std::move(treeHolder));
-}
-    void finalizeRepoCheck(size_t idx) {
-        auto const& entry = m_pending[idx];
-        if (!entry.checkedRelease || !entry.checkedAction || !entry.checkedFiles) return;
-        if (entry.hasRequiredFiles && (entry.hasRelease || entry.hasAction)) {
-            m_results.push_back(entry);
-            this->renderPage();
-        } else if (m_results.empty() && m_statusLabel) {
-            m_statusLabel->setString("Filtering repos for mod.json + cpp + build.yml...");
-        }
     }
 
+    void finalizeRepoCheck(size_t idx) {
+        auto const& entry = m_pending[idx];
+        if (!entry.checkedRelease || !entry.checkedAction) return;
+        if (entry.hasRelease || entry.hasAction) {
+            m_results.push_back(entry);
+            this->renderPage();
+        }
+}
     void renderPage() {
         m_listContainer->removeAllChildrenWithCleanup(true);
         int totalResults = (int)m_results.size();
@@ -284,10 +251,10 @@ protected:
         }
 
         if (m_statusLabel) {
-            if (m_results.empty()) m_statusLabel->setString("No verified mods found.");
+            if (m_results.empty()) m_statusLabel->setString("No downloadable mods found.");
             else {
                 int totalPages = (totalResults + ITEMS_PER_PAGE - 1) / ITEMS_PER_PAGE;
-                m_statusLabel->setString(fmt::format("Showing {} verified mods (Page {}/{})", totalResults, m_page + 1, totalPages).c_str());
+                m_statusLabel->setString(fmt::format("Showing {} unindexed mods (Page {}/{})", totalResults, m_page + 1, totalPages).c_str());
             }
         }
     }
@@ -306,7 +273,7 @@ protected:
         req.userAgent("Geode-Mods-Not-On-Geode-AVtherix");
 
         m_infoListener.spawn(req.get(rawModJsonUrl), [this, mod](web::WebResponse res) {
-            std::string platforms = "Unknown";
+            std::string platforms = "Unknown (check repo)";
             std::string geodeVer = "Unknown";
 
             if (res.ok()) {
@@ -331,7 +298,7 @@ protected:
             }
 
             std::string body = fmt::format(
-                "Author: {}\nGeode SDK: {}\nPlatforms: {}\nVerified: mod.json + .cpp + build.yml\n\n{}",
+                "Author: {}\nGeode SDK: {}\nPlatforms: {}\n\n{}",
                 mod.author, geodeVer, platforms, mod.description
             );
             FLAlertLayer::create(mod.name.c_str(), body, "OK")->show();
