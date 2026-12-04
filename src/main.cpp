@@ -179,7 +179,7 @@ protected:
             if (session != m_searchSession || idx >= m_pending.size()) return;
             if (res.ok()) {
                 if (auto json = res.json()) {
-                    int count = json.unwrap()["total_count"].asInt().unwrapOr(0);
+                    int count = json.unwrap()["total_count"].as<int>().unwrapOr(0);
                     m_pending[idx].hasAction = (count > 0);
                 }
             }
@@ -220,7 +220,6 @@ protected:
     void finalizeRepoCheck(size_t idx) {
         auto const& entry = m_pending[idx];
         if (!entry.checkedRelease || !entry.checkedAction || !entry.checkedFiles) return;
-
         if (entry.hasRequiredFiles && (entry.hasRelease || entry.hasAction)) {
             m_results.push_back(entry);
             this->renderPage();
@@ -340,15 +339,10 @@ protected:
         });
     }
 
-    void onSearchClicked(CCObject*) {
-        this->searchGitHub(m_searchInput ? m_searchInput->getString() : "");
-    }
-    void onPrevPage(CCObject*) {
-        if (m_page > 0) { m_page--; this->renderPage(); }
-    }
-    void onNextPage(CCObject*) {
-        if ((m_page + 1) * ITEMS_PER_PAGE < (int)m_results.size()) { m_page++; this->renderPage(); }
-    }
+    void onSearchClicked(CCObject*) { this->searchGitHub(m_searchInput ? m_searchInput->getString() : ""); }
+    void onPrevPage(CCObject*) { if (m_page > 0) { m_page--; this->renderPage(); } }
+    void onNextPage(CCObject*) { if ((m_page + 1) * ITEMS_PER_PAGE < (int)m_results.size()) { m_page++; this->renderPage(); } }
     void onOpenReleases(CCObject* sender) {
         int idx = sender->getTag();
-        if (idx >= 0 && idx < (int)m_results.size() && m_results[idx].hasRelease) {
+        if (idx >= 0 && idx < (int)m_results.size() && m_results[idx].hasRelease) web::openLinkInBrowser(m_results[idx].releaseUrl);
+
