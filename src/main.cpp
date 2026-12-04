@@ -3,6 +3,8 @@
 #include <Geode/ui/Popup.hpp>
 #include <Geode/ui/TextInput.hpp>
 #include <Geode/utils/web.hpp>
+#include <Geode/utils/file.hpp>
+#include <algorithm>
 #include <cctype>
 
 using namespace geode::prelude;
@@ -18,6 +20,11 @@ struct GitHubRepoEntry {
     std::string releaseUrl;
 };
 
+static std::string toLowerStr(std::string s) {
+    std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return std::tolower(c); });
+    return s;
+}
+
 class GitHubDirectoryPopup : public geode::Popup {
 protected:
     TextInput* m_searchInput = nullptr;
@@ -25,16 +32,18 @@ protected:
     CCLabelBMFont* m_statusLabel = nullptr;
     async::TaskHolder<web::WebResponse> m_listener;
     async::TaskHolder<web::WebResponse> m_infoListener;
+    async::TaskHolder<web::WebResponse> m_installMetaListener;
+    async::TaskHolder<web::WebResponse> m_installFileListener;
     std::vector<GitHubRepoEntry> m_results;
     int m_page = 0;
     static constexpr int ITEMS_PER_PAGE = 4;
 
     bool init() {
-        if (!Popup::init(425.f, 275.f)) return false;
-        this->setTitle("Geode Mods not on Geode");
+        if (!Popup::init(445.f, 275.f)) return false;
+        this->setTitle("Universal Geode Rejects");
 
-        m_searchInput = TextInput::create(255.f, "Search GitHub mods...");
-        m_searchInput->setPosition({155.f, m_size.height - 48.f});
+        m_searchInput = TextInput::create(275.f, "Search GitHub mods...");
+        m_searchInput->setPosition({165.f, m_size.height - 48.f});
         m_mainLayer->addChild(m_searchInput);
 
         auto searchMenu = CCMenu::create();
@@ -44,7 +53,7 @@ protected:
         auto searchSpr = ButtonSprite::create("Search", "goldFont.fnt", "GJ_button_01.png", 0.7f);
         searchSpr->setScale(0.65f);
         auto searchBtn = CCMenuItemSpriteExtra::create(searchSpr, this, menu_selector(GitHubDirectoryPopup::onSearchClicked));
-        searchBtn->setPosition({345.f, m_size.height - 48.f});
+        searchBtn->setPosition({365.f, m_size.height - 48.f});
         searchMenu->addChild(searchBtn);
 
         auto tipLabel = CCLabelBMFont::create("Note: Repos need 'geode' in their name, tags, or description to appear.", "chatFont.fnt");
@@ -101,7 +110,7 @@ protected:
             "/search/repositories?q=" + qParam + "&sort=updated&per_page=50";
 
         auto req = web::WebRequest();
-        req.userAgent("Geode-Mods-Not-On-Geode-AVtherix");
+        req.userAgent("Universal-Geode-Rejects-AVtherix");
 
         m_listener.spawn(req.get(apiUrl), [this](web::WebResponse res) {
             if (!res.ok()) {
@@ -142,16 +151,16 @@ protected:
             float rowY = startY - (i * 38.f);
 
             auto titleLabel = CCLabelBMFont::create(fmt::format("{} (by {})", mod.name, mod.author).c_str(), "goldFont.fnt");
-            titleLabel->setScale(0.38f);
+            titleLabel->setScale(0.36f);
             titleLabel->setAnchorPoint({0.f, 0.5f});
-            titleLabel->setPosition({16.f, rowY + 7.f});
+            titleLabel->setPosition({14.f, rowY + 7.f});
             m_listContainer->addChild(titleLabel);
 
-            std::string shortDesc = mod.description.size() > 36 ? mod.description.substr(0, 33) + "..." : mod.description;
+            std::string shortDesc = mod.description.size() > 30 ? mod.description.substr(0, 27) + "..." : mod.description;
             auto descLabel = CCLabelBMFont::create(shortDesc.c_str(), "chatFont.fnt");
-            descLabel->setScale(0.46f);
+            descLabel->setScale(0.44f);
             descLabel->setAnchorPoint({0.f, 0.5f});
-            descLabel->setPosition({16.f, rowY - 8.f});
+            descLabel->setPosition({14.f, rowY - 8.f});
             m_listContainer->addChild(descLabel);
 
             auto rowMenu = CCMenu::create();
@@ -159,24 +168,31 @@ protected:
             m_listContainer->addChild(rowMenu);
 
             auto infoSpr = CCSprite::createWithSpriteFrameName("GJ_infoIcon_001.png");
-            infoSpr->setScale(0.68f);
+            infoSpr->setScale(0.62f);
             auto infoBtn = CCMenuItemSpriteExtra::create(infoSpr, this, menu_selector(GitHubDirectoryPopup::onOpenInfo));
             infoBtn->setTag(idx);
-            infoBtn->setPosition({m_size.width - 134.f, rowY});
+            infoBtn->setPosition({m_size.width - 178.f, rowY});
             rowMenu->addChild(infoBtn);
 
-            auto relSpr = ButtonSprite::create("In Release", "goldFont.fnt", "GJ_button_01.png", 0.7f);
-            relSpr->setScale(0.42f);
+            auto instSpr = ButtonSprite::create("Install", "goldFont.fnt", "GJ_button_01.png", 0.7f);
+            instSpr->setScale(0.39f);
+            auto instBtn = CCMenuItemSpriteExtra::create(instSpr, this, menu_selector(GitHubDirectoryPopup::onInstallClicked));
+            instBtn->setTag(idx);
+            instBtn->setPosition({m_size.width - 138.f, rowY});
+            rowMenu->addChild(instBtn);
+
+            auto relSpr = ButtonSprite::create("In Release", "goldFont.fnt", "GJ_button_02.png", 0.7f);
+            relSpr->setScale(0.39f);
             auto relBtn = CCMenuItemSpriteExtra::create(relSpr, this, menu_selector(GitHubDirectoryPopup::onOpenReleases));
             relBtn->setTag(idx);
-            relBtn->setPosition({m_size.width - 88.f, rowY});
+            relBtn->setPosition({m_size.width - 86.f, rowY});
             rowMenu->addChild(relBtn);
 
-            auto actSpr = ButtonSprite::create("In Action", "goldFont.fnt", "GJ_button_02.png", 0.7f);
-            actSpr->setScale(0.42f);
+            auto actSpr = ButtonSprite::create("In Action", "goldFont.fnt", "GJ_button_05.png", 0.7f);
+            actSpr->setScale(0.39f);
             auto actBtn = CCMenuItemSpriteExtra::create(actSpr, this, menu_selector(GitHubDirectoryPopup::onOpenActions));
             actBtn->setTag(idx);
-            actBtn->setPosition({m_size.width - 34.f, rowY});
+            actBtn->setPosition({m_size.width - 32.f, rowY});
             rowMenu->addChild(actBtn);
         }
 
@@ -187,6 +203,88 @@ protected:
                 m_statusLabel->setString(fmt::format("Showing {} mods (Page {}/{})", totalResults, m_page + 1, totalPages).c_str());
             }
         }
+    }
+
+    void onInstallClicked(CCObject* sender) {
+        int idx = sender->getTag();
+        if (idx < 0 || idx >= (int)m_results.size()) return;
+        auto mod = m_results[idx];
+
+        if (m_statusLabel) m_statusLabel->setString(fmt::format("Checking latest version for {}...", mod.name).c_str());
+
+        std::string releaseApi = std::string("https://") + "api." + "github." + "com/repos/" + mod.fullName + "/releases/latest";
+        auto req = web::WebRequest();
+        req.userAgent("Universal-Geode-Rejects-AVtherix");
+
+        m_installMetaListener.spawn(req.get(releaseApi), [this, mod](web::WebResponse res) {
+            if (!res.ok()) {
+                FLAlertLayer::create("No Direct Release", "This mod has no published GitHub Release yet. Tap 'In Action' to grab a build artifact in your browser!", "OK")->show();
+                return;
+            }
+            auto jsonRes = res.json();
+            if (!jsonRes) return;
+            auto obj = jsonRes.unwrap();
+
+            std::string latestVersion = obj["tag_name"].asString().unwrapOr("Unknown Version");
+            auto assetsRes = obj["assets"].asArray();
+            if (!assetsRes) return;
+
+            std::string chosenUrl;
+            std::string chosenName;
+            std::string platTag = GEODE_PLATFORM_SHORT_IDENTIFIER;
+
+            for (auto const& asset : assetsRes.unwrap()) {
+                std::string aName = asset["name"].asString().unwrapOr("");
+                std::string aUrl = asset["browser_download_url"].asString().unwrapOr("");
+                if (toLowerStr(aName).ends_with(".geode") && !aUrl.empty()) {
+                    if (chosenUrl.empty() || toLowerStr(aName).find(toLowerStr(platTag)) != std::string::npos) {
+                        chosenUrl = aUrl;
+                        chosenName = aName;
+                    }
+                }
+            }
+
+            if (chosenUrl.empty()) {
+                FLAlertLayer::create("No .geode File", "No .geode file found in the latest release. Try 'In Action' instead!", "OK")->show();
+                return;
+            }
+
+            if (m_statusLabel) m_statusLabel->setString(fmt::format("Found {} ({})", mod.name, latestVersion).c_str());
+
+            createQuickPopup(
+                "Latest Version Found!",
+                fmt::format("Mod: <cy>{}</c>\nLatest Version: <cg>{}</c>\nFile: <cj>{}</c>\n\nDownload and install into your Geode mods folder?", mod.name, latestVersion, chosenName),
+                "Cancel", "Download",
+                [this, chosenUrl, chosenName, latestVersion](auto, bool btn2) {
+                    if (!btn2) return;
+                    if (m_statusLabel) m_statusLabel->setString(fmt::format("Downloading {} ({})...", chosenName, latestVersion).c_str());
+
+                    auto dlReq = web::WebRequest();
+                    dlReq.userAgent("Universal-Geode-Rejects-AVtherix");
+                    m_installFileListener.spawn(dlReq.get(chosenUrl), [this, chosenName, latestVersion](web::WebResponse dlRes) {
+                        if (!dlRes.ok()) {
+                            FLAlertLayer::create("Download Failed", "Could not download the .geode file from GitHub.", "OK")->show();
+                            return;
+                        }
+                        auto savePath = dirs::getModsDir() / chosenName;
+                        auto writeRes = file::writeBinary(savePath, dlRes.data());
+                        if (!writeRes) {
+                            FLAlertLayer::create("Save Failed", "Could not save file into Geode's mods folder.", "OK")->show();
+                            return;
+                        }
+                        if (m_statusLabel) m_statusLabel->setString(fmt::format("Installed {} ({})!", chosenName, latestVersion).c_str());
+                        createQuickPopup(
+                            "Mod Installed!",
+                            fmt::format("Saved <cg>{}</c> (<cy>{}</c>) directly into your Geode mods folder!\n\nRestart Geometry Dash now to load it?", chosenName, latestVersion),
+                            "Later", "Restart Now",
+                            [](auto, bool restartBtn) {
+                                if (restartBtn) utils::game::restart();
+                            }
+                        );
+                    });
+                }
+            );
+        });
     }
 
     void onOpenInfo(CCObject* sender) {
@@ -200,7 +298,7 @@ protected:
             mod.fullName + "/" + mod.defaultBranch + "/mod.json";
 
         auto req = web::WebRequest();
-        req.userAgent("Geode-Mods-Not-On-Geode-AVtherix");
+        req.userAgent("Universal-Geode-Rejects-AVtherix");
 
         m_infoListener.spawn(req.get(rawModJsonUrl), [this, mod](web::WebResponse res) {
             std::string platforms = "Unknown (check repo)";
@@ -231,45 +329,3 @@ protected:
                 "Author: {}\nGeode SDK: {}\nPlatforms: {}\n\n{}",
                 mod.author, geodeVer, platforms, mod.description
             );
-            FLAlertLayer::create(mod.name.c_str(), body, "OK")->show();
-        });
-    }
-
-    void onSearchClicked(CCObject*) { this->searchGitHub(m_searchInput ? m_searchInput->getString() : ""); }
-    void onPrevPage(CCObject*) { if (m_page > 0) { m_page--; this->renderPage(); } }
-    void onNextPage(CCObject*) { if ((m_page + 1) * ITEMS_PER_PAGE < (int)m_results.size()) { m_page++; this->renderPage(); } }
-    void onOpenReleases(CCObject* sender) {
-        int idx = sender->getTag();
-        if (idx >= 0 && idx < (int)m_results.size()) web::openLinkInBrowser(m_results[idx].releaseUrl);
-    }
-    void onOpenActions(CCObject* sender) {
-        int idx = sender->getTag();
-        if (idx >= 0 && idx < (int)m_results.size()) web::openLinkInBrowser(m_results[idx].actionUrl);
-    }
-
-public:
-    static GitHubDirectoryPopup* create() {
-        auto ret = new GitHubDirectoryPopup();
-        if (ret && ret->init()) { ret->autorelease(); return ret; }
-        CC_SAFE_DELETE(ret);
-        return nullptr;
-    }
-};
-
-class $modify(MyMenuLayer, MenuLayer) {
-    bool init() {
-        if (!MenuLayer::init()) return false;
-        auto winSize = CCDirector::get()->getWinSize();
-        auto btnSpr = ButtonSprite::create("GitHub", "goldFont.fnt", "GJ_button_01.png", 0.7f);
-        btnSpr->setScale(0.65f);
-        auto myButton = CCMenuItemSpriteExtra::create(btnSpr, this, menu_selector(MyMenuLayer::onOpenDirectory));
-        auto menu = CCMenu::create();
-        menu->setPosition({winSize.width - 42.f, winSize.height / 2.f + 55.f});
-        menu->addChild(myButton);
-        this->addChild(menu, 999);
-        return true;
-    }
-    void onOpenDirectory(CCObject*) {
-        GitHubDirectoryPopup::create()->show();
-    }
-};
