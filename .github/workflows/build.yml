@@ -1,4 +1,4 @@
-name: Build Universal Geode Mod
+name: Build All Platforms
 
 on:
   push:
@@ -24,6 +24,12 @@ jobs:
           - name: Android32
             os: ubuntu-latest
             target: Android32
+          - name: macOS
+            os: macos-latest
+            target: MacOS
+          - name: iOS
+            os: macos-latest
+            target: iOS
 
     steps:
       - uses: actions/checkout@v4
@@ -34,34 +40,8 @@ jobs:
           sdk: v6.1.0
           target: ${{ matrix.target }}
 
-      - name: Upload Platform Artifact
+      - name: Upload Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: part-${{ matrix.name }}
+          name: ${{ matrix.name }}
           path: '**/*.geode'
-
-  merge:
-    name: Merge Universal .geode
-    needs: build
-    runs-on: ubuntu-latest
-    steps:
-      - name: Download All Platform Builds
-        uses: actions/download-artifact@v4
-        with:
-          path: parts
-          pattern: part-*
-          merge-multiple: true
-
-      - name: Merge Into Single .geode
-        run: |
-          mkdir -p extracted merged
-          for f in parts/*.geode; do
-            unzip -o "$f" -d extracted
-          done
-          cd extracted && zip -r ../merged/avtherix.geode-mods-not-on-geode.geode .
-
-      - name: Upload Universal .geode
-        uses: actions/upload-artifact@v4
-        with:
-          name: Universal-Geode-Mod
-          path: merged/*.geode
