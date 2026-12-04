@@ -7,6 +7,7 @@
 #include <cctype>
 
 using namespace geode::prelude;
+using StringList = std::vector<std::string>;
 
 struct GitHubRepoEntry {
     std::string name;
@@ -148,13 +149,12 @@ protected:
                 this->verifyRepoDownloads(i, session);
             }
         });
-    }
+}
     void verifyRepoDownloads(size_t idx, int session) {
         std::string fullName = m_pending[idx].fullName;
         std::string branch = m_pending[idx].defaultBranch;
         std::string baseApi = std::string("https://") + "api." + "github." + "com/repos/" + fullName;
 
-        // 1. Check Releases
         auto relHolder = std::make_unique<async::TaskHolder<web::WebResponse>>();
         auto relReq = web::WebRequest();
         relReq.userAgent("Geode-Mods-Not-On-Geode-AVtherix");
@@ -172,7 +172,6 @@ protected:
         });
         m_checkHolders.push_back(std::move(relHolder));
 
-        // 2. Check Actions Artifacts
         auto actHolder = std::make_unique<async::TaskHolder<web::WebResponse>>();
         auto actReq = web::WebRequest();
         actReq.userAgent("Geode-Mods-Not-On-Geode-AVtherix");
@@ -189,7 +188,6 @@ protected:
         });
         m_checkHolders.push_back(std::move(actHolder));
 
-        // 3. Check for mod.json, .cpp file, and .github/workflows/*.yml
         auto treeHolder = std::make_unique<async::TaskHolder<web::WebResponse>>();
         auto treeReq = web::WebRequest();
         treeReq.userAgent("Geode-Mods-Not-On-Geode-AVtherix");
@@ -321,62 +319,7 @@ protected:
                     if (obj["gd"].isString()) {
                         platforms = fmt::format("All Platforms (GD {})", obj["gd"].asString().unwrapOr("*"));
                     } else if (obj["gd"].isObject()) {
-                        std::vector<std::string> list;
-                        if (obj["gd"].contains("android")) list.push_back("Android (" + obj["gd"]["android"].asString().unwrapOr("*") + ")");
-                        if (obj["gd"].contains("ios")) list.push_back("iOS (" + obj["gd"]["ios"].asString().unwrapOr("*") + ")");
-                        if (obj["gd"].contains("win")) list.push_back("Windows (" + obj["gd"]["win"].asString().unwrapOr("*") + ")");
-                        if (obj["gd"].contains("mac")) list.push_back("macOS (" + obj["gd"]["mac"].asString().unwrapOr("*") + ")");
-                        if (!list.empty()) {
-                            platforms = "";
-                            for (size_t i = 0; i < list.size(); ++i) platforms += (i > 0 ? ", " : "") + list[i];
-                        }
-                    }
-                }
-            }
-
-            std::string body = fmt::format(
-                "Author: {}\nGeode SDK: {}\nPlatforms: {}\nVerified: mod.json + .cpp + build.yml\n\n{}",
-                mod.author, geodeVer, platforms, mod.description
-            );
-            FLAlertLayer::create(mod.name.c_str(), body, "OK")->show();
-        });
-    }
-
-    void onSearchClicked(CCObject*) {
-        this->searchGitHub(m_searchInput ? m_searchInput->getString() : "");
-    }
-    void onPrevPage(CCObject*) {
-        if (m_page > 0) { m_page--; this->renderPage(); }
-    }
-    void onNextPage(CCObject*) {
-        if ((m_page + 1) * ITEMS_PER_PAGE < (int)m_results.size()) { m_page++; this->renderPage(); }
-}
-    void onOpenInfo(CCObject* sender) {
-        int idx = sender->getTag();
-        if (idx < 0 || idx >= (int)m_results.size()) return;
-        auto mod = m_results[idx];
-
-        if (m_statusLabel) m_statusLabel->setString("Checking mod.json platforms...");
-
-        std::string rawModJsonUrl = std::string("https://") + "raw.githubusercontent." + "com/" +
-            mod.fullName + "/" + mod.defaultBranch + "/mod.json";
-
-        auto req = web::WebRequest();
-        req.userAgent("Geode-Mods-Not-On-Geode-AVtherix");
-
-        m_infoListener.spawn(req.get(rawModJsonUrl), [this, mod](web::WebResponse res) {
-            std::string platforms = "Unknown";
-            std::string geodeVer = "Unknown";
-
-            if (res.ok()) {
-                if (auto jsonRes = res.json()) {
-                    auto obj = jsonRes.unwrap();
-                    geodeVer = obj["geode"].asString().unwrapOr("Unknown");
-
-                    if (obj["gd"].isString()) {
-                        platforms = fmt::format("All Platforms (GD {})", obj["gd"].asString().unwrapOr("*"));
-                    } else if (obj["gd"].isObject()) {
-                        std::vector<std::string> list;
+                        StringList list;
                         if (obj["gd"].contains("android")) list.push_back("Android (" + obj["gd"]["android"].asString().unwrapOr("*") + ")");
                         if (obj["gd"].contains("ios")) list.push_back("iOS (" + obj["gd"]["ios"].asString().unwrapOr("*") + ")");
                         if (obj["gd"].contains("win")) list.push_back("Windows (" + obj["gd"]["win"].asString().unwrapOr("*") + ")");
@@ -409,39 +352,3 @@ protected:
     void onOpenReleases(CCObject* sender) {
         int idx = sender->getTag();
         if (idx >= 0 && idx < (int)m_results.size() && m_results[idx].hasRelease) {
-            web::openLinkInBrowser(m_results[idx].releaseUrl);
-        }
-    }
-    void onOpenActions(CCObject* sender) {
-        int idx = sender->getTag();
-        if (idx >= 0 && idx < (int)m_results.size() && m_results[idx].hasAction) {
-            web::openLinkInBrowser(m_results[idx].actionUrl);
-        }
-    }
-
-public:
-    static GitHubDirectoryPopup* create() {
-        auto ret = new GitHubDirectoryPopup();
-        if (ret && ret->init()) { ret->autorelease(); return ret; }
-        CC_SAFE_DELETE(ret);
-        return nullptr;
-    }
-};
-
-class $modify(MyMenuLayer, MenuLayer) {
-    bool init() {
-        if (!MenuLayer::init()) return false;
-        auto winSize = CCDirector::get()->getWinSize();
-        auto btnSpr = ButtonSprite::create("GitHub", "goldFont.fnt", "GJ_button_01.png", 0.7f);
-        btnSpr->setScale(0.65f);
-        auto myButton = CCMenuItemSpriteExtra::create(btnSpr, this, menu_selector(MyMenuLayer::onOpenDirectory));
-        auto menu = CCMenu::create();
-        menu->setPosition({winSize.width - 42.f, winSize.height / 2.f + 55.f});
-        menu->addChild(myButton);
-        this->addChild(menu, 999);
-        return true;
-    }
-    void onOpenDirectory(CCObject*) {
-        GitHubDirectoryPopup::create()->show();
-    }
-};
