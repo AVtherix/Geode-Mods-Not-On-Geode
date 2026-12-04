@@ -148,7 +148,7 @@ protected:
                 this->verifyRepoDownloads(i, session);
             }
         });
-}
+    }
     void verifyRepoDownloads(size_t idx, int session) {
         std::string fullName = m_pending[idx].fullName;
         std::string branch = m_pending[idx].defaultBranch;
